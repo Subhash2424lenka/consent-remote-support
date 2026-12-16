@@ -5,6 +5,7 @@ import helmet from "helmet";
 import { WebSocketServer, WebSocket } from "ws";
 
 const app = express();
+app.set("trust proxy", 1);
 app.use(helmet({ contentSecurityPolicy: false }));
 app.use(express.json({ limit: "16kb" }));
 app.use(express.static("public"));
@@ -36,7 +37,8 @@ app.get("/api/sessions/:code", (req, res) => {
 });
 
 function origin(req) {
-  return `${req.protocol}://${req.get("host")}`;
+  const forwardedHost = req.get("x-forwarded-host")?.split(",")[0].trim();
+  return `${req.protocol}://${forwardedHost || req.get("host")}`;
 }
 
 function validSession(rawCode) {

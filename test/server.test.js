@@ -14,4 +14,14 @@ test("creates and reads a temporary session", async () => {
   assert.equal((await read.json()).code, session.code);
 });
 
+test("generates HTTPS invitation links behind a trusted proxy", async () => {
+  const address = server.address();
+  const response = await fetch(`http://127.0.0.1:${address.port}/api/sessions`, {
+    method: "POST",
+    headers: { "x-forwarded-proto": "https", "x-forwarded-host": "support.example.test" },
+  });
+  const session = await response.json();
+  assert.match(session.joinUrl, /^https:\/\/support\.example\.test\//);
+});
+
 test.after(() => server.close());
