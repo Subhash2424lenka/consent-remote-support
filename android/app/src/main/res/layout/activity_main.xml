@@ -1,0 +1,10 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:padding="24dp" android:gravity="center_horizontal">
+    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Remote Support" android:textSize="32sp" android:textStyle="bold"/>
+    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="20dp" android:text="Only continue if you requested help and recognize the operator. Never reveal passwords, OTPs, PINs, or approve a payment." android:textSize="17sp"/>
+    <EditText android:id="@+id/code" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="24dp" android:hint="8-character session code" android:inputType="textCapCharacters" android:maxLength="8"/>
+    <EditText android:id="@+id/server" android:layout_width="match_parent" android:layout_height="wrap_content" android:hint="Server URL, e.g. https://support.example.com" android:inputType="textUri"/>
+    <Button android:id="@+id/controlPermission" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="18dp" android:text="Review remote-control permission"/>
+    <Button android:id="@+id/start" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:text="Approve and start screen sharing"/>
+    <Button android:id="@+id/stop" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:text="Stop support session"/>
+    <TextView android:id="@+id/status" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="18dp" android:text="Not sharing"/>
+</LinearLayout>

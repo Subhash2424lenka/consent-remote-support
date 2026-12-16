@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">Remote Support</string>
+    <string name="accessibility_description">Allows a human support operator to send taps, swipes, Back, Home, and Recent Apps only while you have an active, visible support session. It cannot read passwords and does not start by itself.</string>
+</resources>
