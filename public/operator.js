@@ -2,6 +2,7 @@ const params = new URLSearchParams(location.search);
 const code = (params.get("code") || "").toUpperCase();
 const screen = document.querySelector("#screen");
 const status = document.querySelector("#status");
+const controlStatus = document.querySelector("#controlStatus");
 const events = document.querySelector("#events");
 document.querySelector("#code").textContent = code;
 let lastUrl, down;
@@ -21,7 +22,16 @@ ws.onmessage = (event) => {
   if (message.type === "presence") {
     status.classList.toggle("online", message.deviceConnected);
     status.querySelector("span").textContent = message.deviceConnected ? "Device connected" : "Waiting for device";
-  } else if (message.type === "event") events.textContent = message.message;
+  } else if (message.type === "deviceInfo") {
+    controlStatus.classList.toggle("online", message.controlEnabled);
+    controlStatus.querySelector("span").textContent = message.controlEnabled ? "Remote control enabled" : "Enable control on phone";
+  } else if (message.type === "event") {
+    events.textContent = message.message;
+    if (message.code === "CONTROL_DISABLED") {
+      controlStatus.classList.remove("online");
+      controlStatus.querySelector("span").textContent = "Enable control on phone";
+    }
+  }
 };
 ws.onclose = () => { status.classList.remove("online"); status.querySelector("span").textContent = "Session closed"; };
 
@@ -36,4 +46,5 @@ screen.addEventListener("pointerup", (e) => {
   ws.send(JSON.stringify(distance < .025 ? { type:"tap", x:end.x, y:end.y } : { type:"swipe", from:{x:down.x,y:down.y}, to:end, duration:Math.min(1200,Math.max(250,Date.now()-down.at)) }));
   down = null;
 });
+screen.addEventListener("pointercancel", () => { down = null; });
 document.querySelectorAll("[data-key]").forEach(b => b.onclick = () => ws.send(JSON.stringify({ type:"key", key:b.dataset.key })));

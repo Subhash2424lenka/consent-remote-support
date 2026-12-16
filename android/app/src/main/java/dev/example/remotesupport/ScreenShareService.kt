@@ -44,6 +44,7 @@ class ScreenShareService : Service() {
     private fun connect(base: String, code: String) {
         val wsBase = base.replaceFirst("https://", "wss://").replaceFirst("http://", "ws://")
         socket = client.newWebSocket(Request.Builder().url("$wsBase/ws?role=device&code=$code").build(), object: WebSocketListener() {
+            override fun onOpen(webSocket: WebSocket, response: Response) { sendDeviceInfo() }
             override fun onMessage(webSocket: WebSocket, text: String) { handleCommand(text) }
             override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) { stopSharing() }
         })
@@ -57,6 +58,7 @@ class ScreenShareService : Service() {
             display = p.createVirtualDisplay("SupportShare", width, height, metrics.densityDpi, DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, reader!!.surface, null, null)
         }
         reader?.setOnImageAvailableListener({ source -> sendLatestFrame(source) }, Handler(Looper.getMainLooper()))
+        sendDeviceInfo()
     }
 
     private fun sendLatestFrame(source: ImageReader) {
@@ -73,14 +75,20 @@ class ScreenShareService : Service() {
     }
 
     private fun handleCommand(raw: String) {
-        val control = RemoteControlService.instance ?: return
+        val control = RemoteControlService.instance
+        if (control == null) { sendEvent("CONTROL_DISABLED", "Enable Remote Support in Accessibility > Installed apps on the phone."); sendDeviceInfo(); return }
         val json = runCatching { JSONObject(raw) }.getOrNull() ?: return
-        when(json.optString("type")) {
+        val accepted = when(json.optString("type")) {
             "tap" -> control.tap((json.optDouble("x") * resources.displayMetrics.widthPixels).toFloat(), (json.optDouble("y") * resources.displayMetrics.heightPixels).toFloat())
             "swipe" -> { val a=json.getJSONObject("from"); val b=json.getJSONObject("to"); control.swipe((a.getDouble("x")*resources.displayMetrics.widthPixels).toFloat(),(a.getDouble("y")*resources.displayMetrics.heightPixels).toFloat(),(b.getDouble("x")*resources.displayMetrics.widthPixels).toFloat(),(b.getDouble("y")*resources.displayMetrics.heightPixels).toFloat(),json.optLong("duration",350)) }
-            "key" -> when(json.optString("key")) { "BACK" -> control.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK); "HOME" -> control.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME); "RECENTS" -> control.performGlobalAction(AccessibilityService.GLOBAL_ACTION_RECENTS) }
+            "key" -> when(json.optString("key")) { "BACK" -> control.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK); "HOME" -> control.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME); "RECENTS" -> control.performGlobalAction(AccessibilityService.GLOBAL_ACTION_RECENTS); else -> false }
+            else -> false
         }
+        sendEvent(if (accepted) "CONTROL_ACCEPTED" else "CONTROL_REJECTED", if (accepted) "Control action sent to the phone." else "Android rejected the control action.")
     }
+
+    private fun sendDeviceInfo() { socket?.send(JSONObject().put("type","deviceInfo").put("controlEnabled",RemoteControlService.instance != null).put("screenWidth",resources.displayMetrics.widthPixels).put("screenHeight",resources.displayMetrics.heightPixels).toString()) }
+    private fun sendEvent(code: String, message: String) { socket?.send(JSONObject().put("type","event").put("code",code).put("message",message).toString()) }
 
     private fun notification(): Notification {
         val channelId="active-support"; val manager=getSystemService(NotificationManager::class.java)
