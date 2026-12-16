@@ -1,0 +1,4 @@
+storeFile=release-upload.keystore
+storePassword=replace-with-a-strong-password
+keyAlias=remote-support-release
+keyPassword=replace-with-a-strong-password

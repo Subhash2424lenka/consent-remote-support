@@ -6,4 +6,5 @@ android/local.properties
 android/app/build/
 *.jks
 *.keystore
+android/signing.properties
 .env

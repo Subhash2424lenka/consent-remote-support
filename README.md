@@ -28,7 +28,11 @@ For a real phone, serve this behind HTTPS on a hostname reachable by the phone. 
 4. Optionally review and enable the Remote Support accessibility service for control.
 5. Tap **Approve and start screen sharing** and accept Android's capture prompt.
 
-The Android module has no checked-in Gradle wrapper because this environment does not currently have Java/Gradle. Android Studio can sync it directly and generate/update the wrapper.
+The Android module includes a Gradle wrapper and builds with JDK 17 and Android SDK 35.
+
+### Release signing
+
+Copy `android/signing.properties.example` to `android/signing.properties`, point it at your private keystore, and run `./gradlew assembleRelease`. Never commit the keystore or real signing properties. Back up both securely: Android updates must be signed with the same key.
 
 ## Before production
 
