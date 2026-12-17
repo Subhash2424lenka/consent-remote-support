@@ -16,6 +16,7 @@ import okhttp3.*
 import okio.ByteString
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
+import java.net.URLEncoder
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -43,7 +44,8 @@ class ScreenShareService : Service() {
 
     private fun connect(base: String, code: String) {
         val wsBase = base.replaceFirst("https://", "wss://").replaceFirst("http://", "ws://")
-        socket = client.newWebSocket(Request.Builder().url("$wsBase/ws?role=device&code=$code").build(), object: WebSocketListener() {
+        val deviceName = URLEncoder.encode("${Build.MANUFACTURER} ${Build.MODEL}", "UTF-8")
+        socket = client.newWebSocket(Request.Builder().url("$wsBase/ws?role=device&code=$code&name=$deviceName").build(), object: WebSocketListener() {
             override fun onOpen(webSocket: WebSocket, response: Response) { sendDeviceInfo() }
             override fun onMessage(webSocket: WebSocket, text: String) { handleCommand(text) }
             override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) { stopSharing() }

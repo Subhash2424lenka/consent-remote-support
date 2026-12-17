@@ -18,14 +18,15 @@ const createCode = () => crypto.randomBytes(4).toString("hex").toUpperCase();
 const publicSession = (session) => ({
   code: session.code,
   expiresAt: session.expiresAt,
-  deviceConnected: session.device?.readyState === WebSocket.OPEN,
+  deviceConnected: session.devices.size > 0,
+  devices: [...session.devices.entries()].map(([id, entry]) => ({ id, name: entry.name })),
   operatorConnected: session.operator?.readyState === WebSocket.OPEN,
 });
 
 app.post("/api/sessions", (_req, res) => {
   let code;
   do code = createCode(); while (sessions.has(code));
-  const session = { code, createdAt: Date.now(), expiresAt: Date.now() + SESSION_TTL };
+  const session = { code, createdAt: Date.now(), expiresAt: Date.now() + SESSION_TTL, devices: new Map() };
   sessions.set(code, session);
   res.status(201).json({ ...publicSession(session), joinUrl: `${origin(_req)}/join.html?code=${code}` });
 });
@@ -62,26 +63,40 @@ server.on("upgrade", (req, socket, head) => {
   const session = validSession(url.searchParams.get("code"));
   const role = url.searchParams.get("role");
   if (!session || !["device", "operator"].includes(role)) return reject(socket, 401, "Invalid session");
-  if (session[role]?.readyState === WebSocket.OPEN) return reject(socket, 409, `${role} already connected`);
-  wss.handleUpgrade(req, socket, head, (ws) => wss.emit("connection", ws, { session, role }));
+  if (role === "operator" && session.operator?.readyState === WebSocket.OPEN) return reject(socket, 409, "operator already connected");
+  const name = String(url.searchParams.get("name") || "Android device").slice(0, 60);
+  wss.handleUpgrade(req, socket, head, (ws) => wss.emit("connection", ws, { session, role, name }));
 });
 
-wss.on("connection", (ws, { session, role }) => {
-  session[role] = ws;
+wss.on("connection", (ws, { session, role, name }) => {
+  const deviceId = role === "device" ? crypto.randomBytes(4).toString("hex") : null;
+  if (role === "device") session.devices.set(deviceId, { ws, name });
+  else session.operator = ws;
   ws.isAlive = true;
   ws.on("pong", () => { ws.isAlive = true; });
   notify(session, { type: "presence", ...publicSession(session) });
 
   ws.on("message", (data, isBinary) => {
-    const peer = role === "device" ? session.operator : session.device;
-    if (peer?.readyState !== WebSocket.OPEN) return;
-    if (role === "operator" && isBinary) return;
-    if (role === "device" && !isBinary && data.length > 16_384) return;
-    peer.send(data, { binary: isBinary });
+    if (role === "device") {
+      const operator = session.operator;
+      if (operator?.readyState !== WebSocket.OPEN) return;
+      if (isBinary) operator.send(Buffer.concat([Buffer.from(`${deviceId}\n`), data]), { binary: true });
+      else if (data.length <= 16_384) {
+        const message = safeJson(data);
+        if (message) operator.send(JSON.stringify({ ...message, deviceId, deviceName: name }));
+      }
+      return;
+    }
+    if (isBinary) return;
+    const message = safeJson(data);
+    if (!message) return;
+    const target = message.deviceId ? session.devices.get(message.deviceId) : [...session.devices.values()][0];
+    if (target?.ws.readyState === WebSocket.OPEN) target.ws.send(JSON.stringify(message));
   });
 
   ws.on("close", () => {
-    if (session[role] === ws) session[role] = null;
+    if (role === "device") session.devices.delete(deviceId);
+    else if (session.operator === ws) session.operator = null;
     notify(session, { type: "presence", ...publicSession(session) });
   });
 });
@@ -101,11 +116,13 @@ wss.on("close", () => clearInterval(heartbeat));
 
 function notify(session, message) {
   const payload = JSON.stringify(message);
-  for (const ws of [session.device, session.operator]) if (ws?.readyState === WebSocket.OPEN) ws.send(payload);
+  if (session.operator?.readyState === WebSocket.OPEN) session.operator.send(payload);
 }
 function closeSession(session, code, reason) {
-  for (const ws of [session.device, session.operator]) ws?.close(code, reason);
+  session.operator?.close(code, reason);
+  for (const { ws } of session.devices.values()) ws.close(code, reason);
 }
+function safeJson(data) { try { return JSON.parse(data.toString()); } catch { return null; } }
 function reject(socket, status, message) {
   socket.write(`HTTP/1.1 ${status} ${message}\r\nConnection: close\r\n\r\n`);
   socket.destroy();
